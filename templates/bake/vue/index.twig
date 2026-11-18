@@ -1,0 +1,131 @@
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3';
+import { Eye, Pencil } from '@lucide/vue';
+import { setBreadcrumbs } from '@/composables/useBreadcrumbs';
+import DeleteButton from '@/components/table/DeleteButton.vue';
+import Pagination from '@/components/table/Pagination.vue';
+import SortLink from '@/components/table/SortLink.vue';
+import TableContainer from '@/components/table/TableContainer.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatDateTime, formatNumber } from '@/composables/useDateTime';
+import type { BreadcrumbItem } from '@/types';
+import type { PaginationMeta } from '@/types/pagination';
+import {{ controllerAlias }} from '{{ actionsPath }}';
+{% set seenControllers = [controllerAlias] %}
+{% if associations.BelongsTo is defined %}
+{% for alias, details in associations.BelongsTo %}
+{% if details.controller not in seenControllers %}
+{% set seenControllers = seenControllers|merge([details.controller]) %}
+import {{ details.controller }} from '@/actions/{{ details.controller }}';
+{% endif %}
+{% endfor %}
+{% endif %}
+
+const props = defineProps<{
+    items: Array<Record<string, any>>;
+    pagination: PaginationMeta;
+    sort: string | null;
+    direction: 'asc' | 'desc';
+}>();
+
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: '{{ pluralHumanName }}', href: {{ controllerAlias }}.index.url() },
+];
+
+setBreadcrumbs(breadcrumbs);
+
+const sortHref = (field: string): string => {
+    if (props.sort !== field) {
+        return {{ controllerAlias }}.index.url({ query: { sort: field, direction: 'asc' } });
+    }
+
+    if (props.direction === 'asc') {
+        return {{ controllerAlias }}.index.url({ query: { sort: field, direction: 'desc' } });
+    }
+
+    return {{ controllerAlias }}.index.url();
+};
+
+const sortDirection = (field: string): 'asc' | 'desc' | null => {
+    if (props.sort !== field) {
+        return null;
+    }
+
+    return props.direction;
+};
+</script>
+
+<template>
+    <Head title="{{ pluralHumanName }}" />
+
+    <div class="space-y-6 pt-4">
+        <Card>
+            <CardHeader class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+                <Button as-child>
+                    <Link :href="{{ controllerAlias }}.add.url()">New {{ singularHumanName }}</Link>
+                </Button>
+            </CardHeader>
+            <CardContent class="space-y-6">
+                <TableContainer>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+{% set fields = Bake.filterFields(fields, schema, modelObject, indexColumns, ['binary', 'text']) %}
+{% for field in fields %}
+                                <TableHead><SortLink field="{{ field }}" label="{{ (field ends with '_id' ? field|slice(0, -3) : field)|humanize }}" :direction="sortDirection('{{ field }}')" :href="sortHref('{{ field }}')" /></TableHead>
+{% endfor %}
+                                <TableHead class="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow v-for="item in items" :key="item.{{ primaryKey[0] }}">
+{% for field in fields %}
+    {%~ set isKey = false %}
+    {%~ if associations.BelongsTo is defined %}
+        {%~ for alias, details in associations.BelongsTo %}
+            {%~ if field == details.foreignKey %}
+                {%~ set isKey = true %}
+                                <TableCell><Link v-if="item.{{ details.property }}" :href="{{ details.controller }}.view.url(item.{{ details.property }}.{{ details.primaryKey[0] }})">{{ "{{ item." ~ details.property ~ "." ~ details.displayField ~ " }}" }}</Link></TableCell>
+            {%~ endif %}
+        {%~ endfor %}
+    {%~ endif %}
+    {%~ if isKey is not same as(true) %}
+        {%~ set columnData = Bake.columnData(field, schema) %}
+        {%~ if columnData.type == 'boolean' %}
+                                <TableCell><Badge :variant="item.{{ field }} ? 'default' : 'secondary'">{{ "{{ item." ~ field ~ " ? 'Yes' : 'No' }}" }}</Badge></TableCell>
+        {%~ elseif columnData.type in ['date', 'time', 'datetime', 'datetimefractional', 'timestamp', 'timestampfractional', 'timestamptimezone'] %}
+                                <TableCell class="whitespace-nowrap">{{ "{{ formatDateTime(item." ~ field ~ ") }}" }}</TableCell>
+        {%~ elseif columnData.type in ['decimal', 'biginteger', 'integer', 'float', 'smallinteger', 'tinyinteger'] %}
+                                <TableCell class="whitespace-nowrap">{{ "{{ formatNumber(item." ~ field ~ ") }}" }}</TableCell>
+        {%~ else %}
+                                <TableCell class="max-w-64 truncate" :title="String({{ 'item.' ~ field }} ?? '')">{{ "{{ item." ~ field ~ " }}" }}</TableCell>
+        {%~ endif %}
+    {%~ endif %}
+{% endfor %}
+                                <TableCell class="text-right">
+                                    <div class="flex flex-wrap justify-end gap-2">
+                                    <Button as-child size="icon-sm" variant="outline">
+                                        <Link :href="{{ controllerAlias }}.view.url(item.{{ primaryKey[0] }})" aria-label="View"><Eye class="size-4" /><span class="sr-only">View</span></Link>
+                                    </Button>
+                                    <Button as-child size="icon-sm" variant="outline">
+                                        <Link :href="{{ controllerAlias }}.edit.url(item.{{ primaryKey[0] }})" aria-label="Edit"><Pencil class="size-4" /><span class="sr-only">Edit</span></Link>
+                                    </Button>
+                                    <DeleteButton :href="{{ controllerAlias }}.delete.delete(item.{{ primaryKey[0] }}).url" />
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                            <TableRow v-if="items.length === 0">
+                                <TableCell :colspan="{{ fields|length + 1 }}" class="text-muted-foreground text-center">No records found.</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+
+                <Pagination :pagination="pagination" />
+            </CardContent>
+        </Card>
+    </div>
+</template>

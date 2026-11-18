@@ -1,0 +1,204 @@
+import { Head, Link } from '@inertiajs/react';
+import { Eye, Pencil } from 'lucide-react';
+import DeleteButton from '@/components/table/delete-button';
+import { setBreadcrumbs } from '@/hooks/use-breadcrumbs';
+import TableContainer from '@/components/table/table-container';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { formatDateTime, formatNumber } from '@/hooks/use-date-time';
+import type { BreadcrumbItem } from '@/types';
+import {{ controllerAlias }} from '{{ actionsPath }}';
+{% set seenControllers = [controllerAlias] %}
+{% if associations.BelongsTo is defined %}
+{% for alias, details in associations.BelongsTo %}
+{% if details.controller not in seenControllers %}
+{% set seenControllers = seenControllers|merge([details.controller]) %}
+import {{ details.controller }} from '@/actions/{{ details.controller }}';
+{% endif %}
+{% endfor %}
+{% endif %}
+{% set relations = {} %}
+{% if associations.BelongsToMany is defined %}
+{% set relations = relations|merge(associations.BelongsToMany) %}
+{% endif %}
+{% if associations.HasMany is defined %}
+{% set relations = relations|merge(associations.HasMany) %}
+{% endif %}
+{% for alias, details in relations %}
+{% if details.controller not in seenControllers %}
+{% set seenControllers = seenControllers|merge([details.controller]) %}
+import {{ details.controller }} from '@/actions/{{ details.controller }}';
+{% endif %}
+{% endfor %}
+
+type Props = {
+    {{ singularVar }}: Record<string, any>;
+};
+
+export default function View({ {{ singularVar }} }: Props) {
+    const crumbs: BreadcrumbItem[] = [
+        { title: '{{ pluralHumanName }}', href: {{ controllerAlias }}.index.url() },
+        { title: String({{ singularVar }}.{{ displayField }} ?? ''), href: {{ controllerAlias }}.view.url({{ singularVar }}.{{ primaryKey[0] }}) },
+    ];
+
+    setBreadcrumbs(crumbs);
+
+    return (
+        <>
+            <Head title="{{ singularHumanName }}" />
+
+            <div className="space-y-6 pt-4">
+                <Card>
+                    <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+                        <div className="flex flex-wrap gap-2">
+                            <Button asChild>
+                                <Link href={ {{ controllerAlias }}.edit.url({{ singularVar }}.{{ primaryKey[0] }}) }>Edit {{ singularHumanName }}</Link>
+                            </Button>
+                            <Button asChild variant="outline">
+                                <Link href={ {{ controllerAlias }}.add.url() }>New {{ singularHumanName }}</Link>
+                            </Button>
+                            <DeleteButton href={ {{ controllerAlias }}.delete.delete({{ singularVar }}.{{ primaryKey[0] }}).url } />
+                        </div>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <dl className="grid gap-4 sm:grid-cols-[180px_1fr] sm:gap-x-6">
+{% set associations = {'BelongsTo': [], 'HasOne': [], 'HasMany': [], 'BelongsToMany': []}|merge(associations) %}
+{% set fieldsData = Bake.getViewFieldsData(fields, schema, associations) %}
+{% set associationFields = fieldsData.associationFields %}
+{% set groupedFields = fieldsData.groupedFields %}
+{% if groupedFields['string'] %}
+    {%~ for field in groupedFields['string'] %}
+        {%~ if associationFields[field] is defined %}
+            {%~ set details = associationFields[field] %}
+                            <div className="grid gap-1 sm:contents">
+                                <dt className="text-sm font-medium text-muted-foreground">{{ details.property|humanize }}</dt>
+                                <dd className="text-sm">{ {{ singularVar }}.{{ details.property }} ? <Link href={ {{ details.controller }}.view.url({{ singularVar }}.{{ details.property }}.{{ details.primaryKey[0] }}) }>{ {{ singularVar }}.{{ details.property }}.{{ details.displayField }} }</Link> : null }</dd>
+                            </div>
+        {%~ else %}
+                            <div className="grid gap-1 sm:contents">
+                                <dt className="text-sm font-medium text-muted-foreground">{{ field|humanize }}</dt>
+                                <dd className="text-sm">{ {{ singularVar }}.{{ field }} }</dd>
+                            </div>
+        {%~ endif %}
+    {%~ endfor %}
+{% endif %}
+{% if associations.HasOne %}
+    {%~ for alias, details in associations.HasOne %}
+                            <div className="grid gap-1 sm:contents">
+                                <dt className="text-sm font-medium text-muted-foreground">{{ alias|underscore|singularize|humanize }}</dt>
+                                <dd className="text-sm">{ {{ singularVar }}.{{ details.property }} ? <Link href={ {{ details.controller }}.view.url({{ singularVar }}.{{ details.property }}.{{ details.primaryKey[0] }}) }>{ {{ singularVar }}.{{ details.property }}.{{ details.displayField }} }</Link> : null }</dd>
+                            </div>
+    {%~ endfor %}
+{% endif %}
+{% if groupedFields.number %}
+    {%~ for field in groupedFields.number %}
+                            <div className="grid gap-1 sm:contents">
+                                <dt className="text-sm font-medium text-muted-foreground">{{ field|humanize }}</dt>
+                                <dd className="text-sm">{formatNumber({{ singularVar }}.{{ field }})}</dd>
+                            </div>
+    {%~ endfor %}
+{% endif %}
+{% if groupedFields.enum %}
+    {%~ for field in groupedFields.enum %}
+                            <div className="grid gap-1 sm:contents">
+                                <dt className="text-sm font-medium text-muted-foreground">{{ field|humanize }}</dt>
+                                <dd className="text-sm">{ {{ singularVar }}.{{ field }} }</dd>
+                            </div>
+    {%~ endfor %}
+{% endif %}
+{% if groupedFields.date %}
+    {%~ for field in groupedFields.date %}
+                            <div className="grid gap-1 sm:contents">
+                                <dt className="text-sm font-medium text-muted-foreground">{{ field|humanize }}</dt>
+                                <dd className="text-sm whitespace-nowrap">{formatDateTime({{ singularVar }}.{{ field }})}</dd>
+                            </div>
+    {%~ endfor %}
+{% endif %}
+{% if groupedFields.boolean %}
+    {%~ for field in groupedFields.boolean %}
+                            <div className="grid gap-1 sm:contents">
+                                <dt className="text-sm font-medium text-muted-foreground">{{ field|humanize }}</dt>
+                                <dd className="text-sm"><Badge variant={ {{ singularVar }}.{{ field }} ? 'default' : 'secondary' }>{ {{ singularVar }}.{{ field }} ? 'Yes' : 'No' }</Badge></dd>
+                            </div>
+    {%~ endfor %}
+{% endif %}
+                        </dl>
+{% if groupedFields.text %}
+                        <div className="space-y-4">
+    {%~ for field in groupedFields.text %}
+                            <div className="space-y-2">
+                                <h3 className="text-sm font-medium text-muted-foreground">{{ field|humanize }}</h3>
+                                <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm whitespace-pre-wrap">{ {{ singularVar }}.{{ field }} }</div>
+                            </div>
+    {%~ endfor %}
+                        </div>
+{% endif %}
+{% set relationNames = relations|keys %}
+{% if relationNames|length > 0 %}
+                        <Tabs defaultValue="{{ relationNames|first }}">
+                            <TabsList>
+    {%~ for alias, details in relations %}
+                                <TabsTrigger value="{{ alias }}">{{ details.controller|underscore|humanize }}</TabsTrigger>
+    {%~ endfor %}
+                            </TabsList>
+    {%~ for alias, details in relations %}
+                            <TabsContent value="{{ alias }}">
+                                { {{ singularVar }}.{{ details.property }} && {{ singularVar }}.{{ details.property }}.length ? (
+                                <TableContainer>
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+    {%~ for field in details.fields %}
+                                                <TableHead>{{ field|humanize }}</TableHead>
+    {%~ endfor %}
+                                                <TableHead className="text-right">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            { {{ singularVar }}.{{ details.property }}.map((related: Record<string, any>) => (
+                                            <TableRow key={related.{{ details.primaryKey[0] }}}>
+    {%~ set fieldTypes = details.fieldTypes|default({}) %}
+    {%~ for field in details.fields %}
+        {%~ set relatedType = fieldTypes[field] is defined ? fieldTypes[field] : 'string' %}
+        {%~ if relatedType == 'boolean' %}
+                                                <TableCell><Badge variant={related.{{ field }} ? 'default' : 'secondary'}>{related.{{ field }} ? 'Yes' : 'No'}</Badge></TableCell>
+        {%~ elseif relatedType in ['date', 'time', 'datetime', 'datetimefractional', 'timestamp', 'timestampfractional', 'timestamptimezone'] %}
+                                                <TableCell className="whitespace-nowrap">{formatDateTime(related.{{ field }})}</TableCell>
+        {%~ elseif relatedType in ['decimal', 'biginteger', 'integer', 'float', 'smallinteger', 'tinyinteger'] %}
+                                                <TableCell className="whitespace-nowrap">{formatNumber(related.{{ field }})}</TableCell>
+        {%~ else %}
+                                                <TableCell className="max-w-64 truncate">{related.{{ field }}}</TableCell>
+        {%~ endif %}
+    {%~ endfor %}
+                                                <TableCell className="text-right">
+                                                    <div className="flex flex-wrap justify-end gap-2">
+                                                        <Button asChild size="icon" variant="outline">
+                                                            <Link href={ {{ details.controller }}.view.url(related.{{ details.primaryKey[0] }}) } aria-label="View"><Eye className="size-4" /><span className="sr-only">View</span></Link>
+                                                        </Button>
+                                                        <Button asChild size="icon" variant="outline">
+                                                            <Link href={ {{ details.controller }}.edit.url(related.{{ details.primaryKey[0] }}) } aria-label="Edit"><Pencil className="size-4" /><span className="sr-only">Edit</span></Link>
+                                                        </Button>
+                                                        <DeleteButton href={ {{ details.controller }}.delete.delete(related.{{ details.primaryKey[0] }}).url } />
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                            )) }
+                                        </TableBody>
+                                    </Table>
+                                </TableContainer>
+                                ) : (
+                                <p className="text-muted-foreground text-sm">No related {{ details.controller|underscore|humanize|lower }} yet.</p>
+                                ) }
+                            </TabsContent>
+    {%~ endfor %}
+                        </Tabs>
+{% endif %}
+                    </CardContent>
+                </Card>
+            </div>
+        </>
+    );
+}

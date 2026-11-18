@@ -1,0 +1,220 @@
+import { useState } from 'react';
+import { Form, Head } from '@inertiajs/react';
+import { ChevronsUpDown } from 'lucide-react';
+import FormCheckbox from '@/components/form-checkbox';
+import { setBreadcrumbs } from '@/hooks/use-breadcrumbs';
+import FormTokenInputs from '@/components/form-token-inputs';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { useField } from '@/hooks/use-field';
+{% if withPrecognition %}
+import { usePrecognition } from '@/hooks/use-precognition';
+{% endif %}
+import type { BreadcrumbItem } from '@/types';
+import {{ controllerAlias }} from '{{ actionsPath }}';
+{% if action == 'edit' %}
+{% set submit = controllerAlias ~ '.edit.form.post({ id: ' ~ singularVar ~ '.' ~ primaryKey[0] ~ ' })' %}
+{% set crumbs = "[{ title: '" ~ pluralHumanName ~ "', href: " ~ controllerAlias ~ ".index.url() }, { title: String(" ~ singularVar ~ "." ~ displayField ~ " ?? 'Edit'), href: " ~ controllerAlias ~ ".edit.url({ id: " ~ singularVar ~ "." ~ primaryKey[0] ~ " }) }]" %}
+{% else %}
+{% set submit = controllerAlias ~ '.add.form.post()' %}
+{% set crumbs = "[{ title: '" ~ pluralHumanName ~ "', href: " ~ controllerAlias ~ ".index.url() }, { title: 'New " ~ singularHumanName ~ "', href: " ~ controllerAlias ~ ".add.url() }]" %}
+{% endif %}
+{% set fields = Bake.filterFields(fields, schema, modelObject, 0, ['binary']) %}
+{% set listVars = [] %}
+{% for field in fields %}
+    {%~ if keyFields[field] is defined and keyFields[field] not in listVars %}
+        {%~ set listVars = listVars|merge([keyFields[field]]) %}
+    {%~ endif %}
+{% endfor %}
+{% if associations.BelongsToMany is defined %}
+    {%~ for assocName, assocData in associations.BelongsToMany %}
+        {%~ if assocData.variable not in listVars %}
+            {%~ set listVars = listVars|merge([assocData.variable]) %}
+        {%~ endif %}
+    {%~ endfor %}
+{% endif %}
+type Props = {
+    {{ singularVar }}: Record<string, any>;
+{% if listVars|length %}
+{% for listVar in listVars %}
+    {{ listVar }}: Record<string, string>;
+{% endfor %}
+{% endif %}
+};
+
+export default function {{ action == 'edit' ? 'Edit' : 'Add' }}({ {{ singularVar }}{% if listVars|length %}, {{ listVars|join(', ') }}{% endif %} }: Props) {
+    const breadcrumbs: BreadcrumbItem[] = {{ crumbs|raw }};
+
+    setBreadcrumbs(breadcrumbs);
+{% if withPrecognition %}
+{% if action == 'edit' %}
+    const { precogErrors, validateField, clearPrecog } = usePrecognition(() => {{ controllerAlias }}.edit.url({ id: {{ singularVar }}.{{ primaryKey[0] }} }));
+{% else %}
+    const { precogErrors, validateField, clearPrecog } = usePrecognition(() => {{ controllerAlias }}.add.url());
+{% endif %}
+{% endif %}
+{% for field in fields %}
+    {%~ if field not in primaryKey and field not in ['created', 'modified', 'updated'] and keyFields[field] is not defined %}
+    const {{ field|variable }} = useField('{{ field }}');
+    {%~ endif %}
+{% endfor %}
+{% if associations.BelongsToMany is defined %}
+    {%~ for assocName, assocData in associations.BelongsToMany %}
+    const {{ assocData.property }}Ids = useField('{{ assocData.property }}._ids');
+    const [{{ assocData.property }}IdsValue, set{{ assocData.property }}IdsValue] = useState<Array<string>>(
+        (({{ singularVar }}.{{ assocData.property }} ?? []) as Array<Record<string, any>>).map((related) => String(related.{{ assocData.primaryKey[0] }})),
+    );
+    {%~ endfor %}
+{% endif %}
+{% for field in fields %}
+    {%~ if keyFields[field] is defined %}
+    const {{ field|variable }} = useField('{{ field }}');
+    const [{{ field|variable }}Value, set{{ field|variable }}Value] = useState<string | undefined>(
+        {{ singularVar }}.{{ field }} != null ? String({{ singularVar }}.{{ field }}) : undefined,
+    );
+    {%~ endif %}
+{% endfor %}
+
+    return (
+        <>
+            <Head title="{{ action == 'edit' ? 'Edit' : 'New' }} {{ singularHumanName }}" />
+
+            <div className="space-y-6 pt-4">
+                <Card>
+                    <CardContent>
+                        <Form {...({{ submit }})} className="flex flex-col gap-6">
+                            {({ processing }) => (
+                                <>
+                                    <FormTokenInputs />
+
+                                    <div className="grid gap-6">
+{% for field in fields %}
+    {%~ if field not in primaryKey and field not in ['created', 'modified', 'updated'] %}
+            {%~ if keyFields[field] is defined %}
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={ {{ field|variable }}.id }>{{ (field ends with '_id' ? field|slice(0, -3) : field)|humanize }}</Label>
+                                            <Select value={ {{ field|variable }}Value } onValueChange={(value) => { set{{ field|variable }}Value(value);{% if withPrecognition %} clearPrecog('{{ field }}');{% endif %} }}>
+                                                <SelectTrigger id={ {{ field|variable }}.id } className="w-full"{% if withPrecognition %} onBlur={(event) => validateField('{{ field }}', event)}{% endif %}>
+                                                    <SelectValue placeholder="Select {{ (field ends with '_id' ? field|slice(0, -3) : field)|humanize|lower }}" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {Object.entries({{ keyFields[field] }}).map(([value, label]) => (
+                                                        <SelectItem key={value} value={String(value)}>{label as string}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <input type="hidden" name="{{ field }}" value={ {{ field|variable }}Value ?? '' } />
+                                            <InputError message={ {{ field|variable }}.error{% if withPrecognition %} ?? precogErrors['{{ field }}']{% endif %} } />
+                                        </div>
+        {%~ else %}
+            {%~ set fieldData = Bake.columnData(field, schema) %}
+            {%~ if fieldData.type == 'boolean' %}
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={ {{ field|variable }}.id } className="flex items-center space-x-3">
+                                                <FormCheckbox id={ {{ field|variable }}.id } name="{{ field }}" value="1" defaultChecked={Boolean({{ singularVar }}.{{ field }})} uncheckedValue="0"{% if withPrecognition %} onBlur={(event) => validateField('{{ field }}', event)} onCheckedChange={() => clearPrecog('{{ field }}')}{% endif %} />
+                                                <span>{{ field|humanize }}</span>
+                                            </Label>
+                                            <InputError message={ {{ field|variable }}.error{% if withPrecognition %} ?? precogErrors['{{ field }}']{% endif %} } />
+                                        </div>
+            {%~ elseif fieldData.type == 'text' %}
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={ {{ field|variable }}.id }>{{ field|humanize }}</Label>
+                                            <textarea id={ {{ field|variable }}.id } name="{{ field }}" required={ {{ field|variable }}.required }{% if withPrecognition %} onBlur={(event) => validateField('{{ field }}', event)} onInput={() => clearPrecog('{{ field }}')}{% endif %} defaultValue={ {{ singularVar }}.{{ field }} ?? '' } />
+                                            <InputError message={ {{ field|variable }}.error{% if withPrecognition %} ?? precogErrors['{{ field }}']{% endif %} } />
+                                        </div>
+            {%~ elseif fieldData.type in ['integer', 'biginteger', 'smallinteger', 'tinyinteger', 'float', 'decimal'] %}
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={ {{ field|variable }}.id }>{{ field|humanize }}</Label>
+                                            <Input id={ {{ field|variable }}.id } type="number" name="{{ field }}" required={ {{ field|variable }}.required } defaultValue={ {{ singularVar }}.{{ field }} ?? '' }{% if withPrecognition %} onBlur={(event) => validateField('{{ field }}', event)} onInput={() => clearPrecog('{{ field }}')}{% endif %} />
+                                            <InputError message={ {{ field|variable }}.error{% if withPrecognition %} ?? precogErrors['{{ field }}']{% endif %} } />
+                                        </div>
+            {%~ elseif fieldData.type in ['date', 'datetime', 'datetimefractional', 'timestamp', 'timestampfractional', 'timestamptimezone'] %}
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={ {{ field|variable }}.id }>{{ field|humanize }}</Label>
+                                            <Input id={ {{ field|variable }}.id } type="{{ fieldData.type == 'date' ? 'date' : 'datetime-local' }}" name="{{ field }}" required={ {{ field|variable }}.required } defaultValue={( {{ singularVar }}.{{ field }} ?? '' as string).slice(0, 16)}{% if withPrecognition %} onBlur={(event) => validateField('{{ field }}', event)} onInput={() => clearPrecog('{{ field }}')}{% endif %} />
+                                            <InputError message={ {{ field|variable }}.error{% if withPrecognition %} ?? precogErrors['{{ field }}']{% endif %} } />
+                                        </div>
+            {%~ elseif fieldData.type == 'time' %}
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={ {{ field|variable }}.id }>{{ field|humanize }}</Label>
+                                            <Input id={ {{ field|variable }}.id } type="time" name="{{ field }}" required={ {{ field|variable }}.required } defaultValue={ {{ singularVar }}.{{ field }} ?? '' }{% if withPrecognition %} onBlur={(event) => validateField('{{ field }}', event)} onInput={() => clearPrecog('{{ field }}')}{% endif %} />
+                                            <InputError message={ {{ field|variable }}.error{% if withPrecognition %} ?? precogErrors['{{ field }}']{% endif %} } />
+                                        </div>
+            {%~ else %}
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={ {{ field|variable }}.id }>{{ field|humanize }}</Label>
+                                            <Input id={ {{ field|variable }}.id } type="text" name="{{ field }}" required={ {{ field|variable }}.required } defaultValue={ {{ singularVar }}.{{ field }} ?? '' }{% if fieldData.length %} maxLength={ {{ fieldData.length }} }{% endif %}{% if withPrecognition %} onBlur={(event) => validateField('{{ field }}', event)} onInput={() => clearPrecog('{{ field }}')}{% endif %} />
+                                            <InputError message={ {{ field|variable }}.error{% if withPrecognition %} ?? precogErrors['{{ field }}']{% endif %} } />
+                                        </div>
+            {%~ endif %}
+        {%~ endif %}
+    {%~ endif %}
+{% endfor %}
+{% if associations.BelongsToMany is defined %}
+    {%~ for assocName, assocData in associations.BelongsToMany %}
+                                        <div className="grid gap-2">
+                                            <span id={ {{ assocData.property }}Ids.id } className="text-sm font-medium">{{ assocName|humanize }}</span>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="outline" type="button" className="w-full justify-between font-normal" aria-labelledby={ {{ assocData.property }}Ids.id }>
+                                                        <span className="truncate">
+                                                            { {{ assocData.property }}IdsValue.length > 0
+                                                                ? {{ assocData.property }}IdsValue
+                                                                    .map((value) => String({{ assocData.variable }}[value] ?? value))
+                                                                    .join(', ')
+                                                                : 'Select {{ assocName|humanize|lower }}' }
+                                                        </span>
+                                                        <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent className="min-w-56" align="start">
+                                                    {Object.entries({{ assocData.variable }}).map(([value, label]) => (
+                                                        <DropdownMenuCheckboxItem
+                                                            key={value}
+                                                            checked={ {{ assocData.property }}IdsValue.includes(String(value)) }
+                                                            onCheckedChange={(checked) => {
+                                                                const next = checked === true
+                                                                    ? [...{{ assocData.property }}IdsValue, String(value)]
+                                                                    : {{ assocData.property }}IdsValue.filter((current) => current !== String(value));
+                                                                set{{ assocData.property }}IdsValue(next);{% if withPrecognition %} clearPrecog('{{ assocData.property }}._ids');{% endif %}
+                                                            }}
+                                                        >
+                                                            {label as string}
+                                                        </DropdownMenuCheckboxItem>
+                                                    ))}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                            { {{ assocData.property }}IdsValue.map((value) => (
+                                                <input key={value} type="hidden" name="{{ assocData.property }}[_ids][]" value={value} />
+                                            )) }
+                                            <InputError message={ {{ assocData.property }}Ids.error{% if withPrecognition %} ?? precogErrors['{{ assocData.property }}._ids']{% endif %} } />
+                                        </div>
+    {%~ endfor %}
+{% endif %}
+                                        <Button type="submit" disabled={processing}>Submit</Button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </CardContent>
+                </Card>
+            </div>
+        </>
+    );
+}

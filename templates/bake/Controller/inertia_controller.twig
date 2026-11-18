@@ -1,0 +1,61 @@
+{#
+/**
+ * CakePHP(tm) : Rapid Development Framework (https://cakephp.org)
+ * Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
+ *
+ * Licensed under The MIT License
+ * For full copyright and license information, please see the LICENSE.txt
+ * Redistributions of files must retain the above copyright notice.
+ *
+ * @copyright     Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
+ * @link          https://cakephp.org CakePHP(tm) Project
+ * @since         2.0.0
+ * @license       https://www.opensource.org/licenses/mit-license.php MIT License
+ */
+#}
+{{ element('Bake.file_header', {
+    namespace: "#{namespace}\\Controller#{prefix}",
+    classImports: classImports,
+}) }}
+{% set include_initialize = components or helpers %}
+
+/**
+ * {{ name }} Controller
+ *
+ * @property \{{ defaultModel }} ${{ name }}
+{% for component in components %}
+    {%~ set classInfo = Bake.classInfo(component, 'Controller/Component', 'Component') %}
+ * @property {{ classInfo.fqn }} ${{ classInfo.name }}
+{% endfor %}
+ */
+class {{ name }}Controller extends AppController
+{
+    use InertiaControllerTrait;
+
+    /**
+     * Initialize controller
+     *
+     * FormProtection bypasses for the request-object actions come from the
+     * component itself (validator plus table fields), so new inputs need no
+     * controller change. The page token is still served per visit and the
+     * shared form inputs submit it transparently.
+     *
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+
+    {%~ for component in components %}
+        $this->loadComponent('{{ component }}');
+    {%~ endfor %}
+    {%~ if helpers %}
+        $this->viewBuilder()->setHelpers({{ Bake.exportArray(helpers)|raw }});
+    {%~ endif %}
+        $this->loadComponent(InertiaFormProtectionComponent::class);
+    }
+{% for action in actions %}
+    {{ "\n" }}
+    {{- element('Crustum/InertiaUI.InertiaController/' ~ action) -}}
+{% endfor %}
+}

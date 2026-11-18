@@ -1,0 +1,137 @@
+import { Head, Link } from '@inertiajs/react';
+import { Eye, Pencil } from 'lucide-react';
+import DeleteButton from '@/components/table/delete-button';
+import Pagination from '@/components/table/pagination';
+import SortLink from '@/components/table/sort-link';
+import TableContainer from '@/components/table/table-container';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatDateTime, formatNumber } from '@/hooks/use-date-time';
+import { setBreadcrumbs } from '@/hooks/use-breadcrumbs';
+import type { BreadcrumbItem } from '@/types';
+import type { PaginationMeta } from '@/types/pagination';
+import {{ controllerAlias }} from '{{ actionsPath }}';
+{% set seenControllers = [controllerAlias] %}
+{% if associations.BelongsTo is defined %}
+{% for alias, details in associations.BelongsTo %}
+{% if details.controller not in seenControllers %}
+{% set seenControllers = seenControllers|merge([details.controller]) %}
+import {{ details.controller }} from '@/actions/{{ details.controller }}';
+{% endif %}
+{% endfor %}
+{% endif %}
+
+type Props = {
+    items: Array<Record<string, any>>;
+    pagination: PaginationMeta;
+    sort: string | null;
+    direction: 'asc' | 'desc';
+};
+
+const breadcrumbs: BreadcrumbItem[] = [
+    { title: '{{ pluralHumanName }}', href: {{ controllerAlias }}.index.url() },
+];
+
+function sortHref(field: string, sort: string | null, direction: 'asc' | 'desc'): string {
+    if (sort !== field) {
+        return {{ controllerAlias }}.index.url({ query: { sort: field, direction: 'asc' } });
+    }
+
+    if (direction === 'asc') {
+        return {{ controllerAlias }}.index.url({ query: { sort: field, direction: 'desc' } });
+    }
+
+    return {{ controllerAlias }}.index.url();
+}
+
+function sortDirection(field: string, sort: string | null, direction: 'asc' | 'desc'): 'asc' | 'desc' | null {
+    if (sort !== field) {
+        return null;
+    }
+
+    return direction;
+}
+
+export default function Index({ items, pagination, sort, direction }: Props) {
+    setBreadcrumbs(breadcrumbs);
+
+    return (
+        <>
+            <Head title="{{ pluralHumanName }}" />
+
+            <div className="space-y-6 pt-4">
+                <Card>
+                    <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+                        <Button asChild>
+                            <Link href={ {{ controllerAlias }}.add.url() }>New {{ singularHumanName }}</Link>
+                        </Button>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <TableContainer>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+{% set fields = Bake.filterFields(fields, schema, modelObject, indexColumns, ['binary', 'text']) %}
+{% for field in fields %}
+                                        <TableHead><SortLink field="{{ field }}" label="{{ (field ends with '_id' ? field|slice(0, -3) : field)|humanize }}" direction={sortDirection('{{ field }}', sort, direction)} href={sortHref('{{ field }}', sort, direction)} /></TableHead>
+{% endfor %}
+                                        <TableHead className="text-right">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {items.map((item) => (
+                                        <TableRow key={item.{{ primaryKey[0] }}}>
+{% for field in fields %}
+    {%~ set isKey = false %}
+    {%~ if associations.BelongsTo is defined %}
+        {%~ for alias, details in associations.BelongsTo %}
+            {%~ if field == details.foreignKey %}
+                {%~ set isKey = true %}
+                                            <TableCell>{item.{{ details.property }} ? <Link href={ {{ details.controller }}.view.url(item.{{ details.property }}.{{ details.primaryKey[0] }}) }>{item.{{ details.property }}.{{ details.displayField }}}</Link> : null}</TableCell>
+            {%~ endif %}
+        {%~ endfor %}
+    {%~ endif %}
+    {%~ if isKey is not same as(true) %}
+        {%~ set columnData = Bake.columnData(field, schema) %}
+        {%~ if columnData.type == 'boolean' %}
+                                            <TableCell><Badge variant={item.{{ field }} ? 'default' : 'secondary'}>{item.{{ field }} ? 'Yes' : 'No'}</Badge></TableCell>
+        {%~ elseif columnData.type in ['date', 'time', 'datetime', 'datetimefractional', 'timestamp', 'timestampfractional', 'timestamptimezone'] %}
+                                            <TableCell className="whitespace-nowrap">{formatDateTime(item.{{ field }})}</TableCell>
+        {%~ elseif columnData.type in ['decimal', 'biginteger', 'integer', 'float', 'smallinteger', 'tinyinteger'] %}
+                                            <TableCell className="whitespace-nowrap">{formatNumber(item.{{ field }})}</TableCell>
+        {%~ else %}
+                                            <TableCell className="max-w-64 truncate" title={String(item.{{ field }} ?? '')}>{item.{{ field }}}</TableCell>
+        {%~ endif %}
+    {%~ endif %}
+{% endfor %}
+                                            <TableCell className="text-right">
+                                                <div className="flex flex-wrap justify-end gap-2">
+                                                    <Button asChild size="icon" variant="outline">
+                                                        <Link href={ {{ controllerAlias }}.view.url(item.{{ primaryKey[0] }}) } aria-label="View"><Eye className="size-4" /><span className="sr-only">View</span></Link>
+                                                    </Button>
+                                                    <Button asChild size="icon" variant="outline">
+                                                        <Link href={ {{ controllerAlias }}.edit.url(item.{{ primaryKey[0] }}) } aria-label="Edit"><Pencil className="size-4" /><span className="sr-only">Edit</span></Link>
+                                                    </Button>
+                                                    <DeleteButton href={ {{ controllerAlias }}.delete.delete(item.{{ primaryKey[0] }}).url } />
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {items.length === 0 && (
+                                        <TableRow>
+                                            <TableCell colSpan={ {{ fields|length + 1 }} } className="text-muted-foreground text-center">No records found.</TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </TableContainer>
+
+                        <Pagination pagination={pagination} />
+                    </CardContent>
+                </Card>
+            </div>
+        </>
+    );
+}
