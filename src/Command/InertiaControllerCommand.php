@@ -26,7 +26,7 @@ class InertiaControllerCommand extends InertiaBakeBaseCommand
     #[Override]
     public static function defaultName(): string
     {
-        return 'bake inertia controller';
+        return 'bake inertia-controller';
     }
 
     /**

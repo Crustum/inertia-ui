@@ -55,11 +55,11 @@ The platform defaults to `vue`; `react` skeletons ship as well. `--path` changes
 <a name="baking-controllers"></a>
 ## Baking Controllers
 
-`bin/cake bake inertia controller Posts` mirrors the core bake controller command — same action defaults, helpers, and test skeleton — with the Inertia shape only: new-style actions with DTO type-hints, the form-protection component, and server-built pagination. Pair with `bake inertia template` for the matching pages:
+`bin/cake bake inertia-controller Posts` mirrors the core bake controller command — same action defaults, helpers, and test skeleton — with the Inertia shape only: new-style actions with DTO type-hints, the form-protection component, and server-built pagination. Pair with `bake inertia-template` for the matching pages:
 
 ```bash
-bin/cake bake inertia controller Posts
-bin/cake bake inertia controller Posts --no-test
+bin/cake bake inertia-controller Posts
+bin/cake bake inertia-controller Posts --no-test
 ```
 
 Row caps for association option lists use `--list-limit`; `--actions` / `--no-actions` control which CRUD actions generate.
@@ -67,11 +67,11 @@ Row caps for association option lists use `--list-limit`; `--actions` / `--no-ac
 <a name="baking-pages"></a>
 ## Baking Pages
 
-`bin/cake bake inertia template Posts` mirrors the core bake template command — same model introspection, same per-action files — with the Inertia shape only: pages bound to actions, server-built links, and the shared form row pattern. Vue renders `.vue` pages, React renders `.tsx`:
+`bin/cake bake inertia-template Posts` mirrors the core bake template command — same model introspection, same per-action files — with the Inertia shape only: pages bound to actions, server-built links, and the shared form row pattern. Vue renders `.vue` pages, React renders `.tsx`:
 
 ```bash
-bin/cake bake inertia template Posts --platform vue
-bin/cake bake inertia template Posts --platform react
+bin/cake bake inertia-template Posts --platform vue
+bin/cake bake inertia-template Posts --platform react
 ```
 
 `--index-columns` limits index columns, `--list-limit` caps association option lists (default `200`), and `--path` sets the base application path for generated pages (defaults to the host `ROOT`).
@@ -114,5 +114,5 @@ Menu builders stay auth-free: they describe the tree (`Menu` / `Node` via `MenuB
 | Command | Purpose |
 |---------|---------|
 | `bin/cake inertia scaffold [--platform=vue] [--force] [--path=...]` | Scaffold the frontend runtime for one platform |
-| `bin/cake bake inertia controller <Name>` | Bake an Inertia controller with DTOs |
-| `bin/cake bake inertia template <Name> [--platform=vue]` | Bake Inertia pages (Vue `.vue` or React `.tsx`) |
+| `bin/cake bake inertia-controller <Name>` | Bake an Inertia controller with DTOs |
+| `bin/cake bake inertia-template <Name> [--platform=vue]` | Bake Inertia pages (Vue `.vue` or React `.tsx`) |

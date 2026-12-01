@@ -14,8 +14,8 @@ CakePHP Inertia starter: bake scripts and a Vue/React frontend scaffold on top o
 ### Added
 
 - `inertia scaffold` command: minimal frontend runtime per platform (`--platform vue|react`, `--force`, `--path`), with entry, layout, helpers, types, demo page, `package.json`, `vite.config.ts`, and `tsconfig.json`; never overwrites without `--force`
-- `bake inertia controller`: new-style actions with DTO type-hints, form-protection component wiring, server-built pagination, and a test skeleton
-- `bake inertia template`: Vue `.vue` / React `.tsx` pages per action, bound to actions with server-built links and the shared form row pattern (`--platform`, `--index-columns`, `--list-limit`, `--path`)
+- `bake inertia-controller`: new-style actions with DTO type-hints, form-protection component wiring, server-built pagination, and a test skeleton
+- `bake inertia-template`: Vue `.vue` / React `.tsx` pages per action, bound to actions with server-built links and the shared form row pattern (`--platform`, `--index-columns`, `--list-limit`, `--path`)
 - Shared bake plumbing mirroring core bake (model introspection, action defaults, Twig `Bake.*` helpers), with host-overridable templates under `templates/bake/`
 - `Controller\InertiaControllerTrait`: shared Inertia layout, `422` on validation errors, and paginated table payloads over the stock paginator
 - `Controller\Component\NavigationComponent`: shares the filtered `navigation` prop (`menus` config, per-menu and per-role caching)

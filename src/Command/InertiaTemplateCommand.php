@@ -26,7 +26,7 @@ class InertiaTemplateCommand extends InertiaBakeBaseCommand
     #[Override]
     public static function defaultName(): string
     {
-        return 'bake inertia template';
+        return 'bake inertia-template';
     }
 
     /**

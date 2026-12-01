@@ -21,8 +21,8 @@
         "php": ">=8.4",
         "cakephp/cakephp": "^5.4",
         "cakedc/users": "^16.0",
-        "crustum/viator": "dev-main",
-        "crustum/inertia-cakephp": "dev-main"
+        "crustum/viator": "^1.0",
+        "crustum/inertia-cakephp": "^1.0"
     },
     "suggest": {
         "crustum/plugin-manifest": "CakePHP plugin installer"
